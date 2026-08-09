@@ -1,0 +1,13 @@
+services:
+  deepseek-balance-monitor:
+    build: .
+    container_name: deepseek-balance-monitor
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      APP_TIMEZONE: Asia/Shanghai
+      APP_PASSWORD: simitalk666
+      DEEPSEEK_BASE_URL: https://api.deepseek.com
+    volumes:
+      - ./data:/app/data

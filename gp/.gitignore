@@ -1,0 +1,3 @@
+/deepseek-monitor
+/data/*
+!/data/.gitkeep

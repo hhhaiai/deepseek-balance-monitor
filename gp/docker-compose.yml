@@ -1,0 +1,15 @@
+services:
+  deepseek-balance-monitor:
+    build:
+      context: .
+    image: deepseek-balance-monitor:go
+    container_name: deepseek-balance-monitor
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./config.json:/app/config/config.json:ro
+      - deepseek-monitor-data:/app/data
+
+volumes:
+  deepseek-monitor-data:

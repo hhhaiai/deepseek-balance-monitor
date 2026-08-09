@@ -1,0 +1,6 @@
+.git
+.gitignore
+data/*
+!data/.gitkeep
+*.zip
+README.md

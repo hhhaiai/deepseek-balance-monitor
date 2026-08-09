@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DeepSeek 额度监控</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #122033;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --primary: #365cff;
+      --primary-soft: #eef2ff;
+      --success: #067647;
+      --success-soft: #ecfdf3;
+      --danger: #b42318;
+      --danger-soft: #fef3f2;
+      --warning: #b54708;
+      --warning-soft: #fffaeb;
+      --shadow: 0 12px 34px rgba(16, 24, 40, 0.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(54,92,255,.10), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    button, input { font: inherit; }
+    .shell { width: min(1400px, calc(100% - 36px)); margin: 0 auto; padding: 34px 0 60px; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+    .eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .08em; font-size: 12px; text-transform: uppercase; }
+    h1 { margin: 8px 0 8px; font-size: clamp(28px, 4vw, 42px); letter-spacing: -.035em; }
+    .subtitle { color: var(--muted); margin: 0; line-height: 1.7; }
+    .top-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .button {
+      border: 1px solid var(--line); background: var(--panel); color: var(--text);
+      padding: 10px 15px; border-radius: 12px; cursor: pointer; font-weight: 750;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(16,24,40,.08); border-color: #cfd4dc; }
+    .button.primary { background: var(--primary); border-color: var(--primary); color: white; }
+    .button.danger { color: var(--danger); }
+    .button:disabled { opacity: .55; cursor: wait; transform: none; }
+    .grid { display: grid; gap: 18px; }
+    .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
+    .metric, .panel { background: rgba(255,255,255,.94); border: 1px solid rgba(228,231,236,.95); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .metric { padding: 20px; min-height: 140px; display: flex; flex-direction: column; justify-content: space-between; }
+    .metric-label { color: var(--muted); font-size: 13px; font-weight: 700; }
+    .metric-value { font-size: clamp(25px, 3vw, 36px); font-weight: 850; letter-spacing: -.04em; margin: 12px 0 4px; }
+    .metric-note { color: var(--muted); font-size: 12px; min-height: 18px; }
+    .status-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #98a2b3; box-shadow: 0 0 0 5px rgba(152,162,179,.12); }
+    .dot.ok { background: #12b76a; box-shadow: 0 0 0 5px rgba(18,183,106,.12); }
+    .dot.error { background: #f04438; box-shadow: 0 0 0 5px rgba(240,68,56,.12); }
+    .main-grid { grid-template-columns: 380px minmax(0, 1fr); align-items: start; }
+    .panel { padding: 22px; overflow: hidden; }
+    .panel-title { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+    .panel-desc { margin: 7px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-size: 13px; font-weight: 750; margin-bottom: 7px; }
+    input[type="password"], input[type="number"] {
+      width: 100%; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+      border-radius: 11px; padding: 11px 12px; outline: none;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(54,92,255,.10); background: white; }
+    .inline { display: flex; gap: 10px; align-items: center; }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; }
+    .switch { position: relative; width: 46px; height: 26px; flex: 0 0 auto; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: #d0d5dd; border-radius: 999px; cursor: pointer; transition: .2s; }
+    .slider:before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; box-shadow: 0 2px 5px rgba(16,24,40,.25); }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+    .hint-box { padding: 12px 13px; border-radius: 12px; background: var(--primary-soft); color: #3448a5; font-size: 12px; line-height: 1.65; margin: 14px 0; }
+    .config-state { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); line-height: 1.8; }
+    .content-stack { display: grid; gap: 18px; }
+    .chart-wrap { height: 320px; position: relative; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .chart-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+    .select { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: white; color: var(--text); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td { padding: 12px 13px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; font-size: 13px; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: var(--panel-2); color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .positive { color: var(--danger); font-weight: 750; }
+    .increase { color: var(--success); font-weight: 750; }
+    .badge { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 800; }
+    .badge.ok { color: var(--success); background: var(--success-soft); }
+    .badge.error { color: var(--danger); background: var(--danger-soft); }
+    .badge.neutral { color: #475467; background: #f2f4f7; }
+    .empty { padding: 34px; text-align: center; color: var(--muted); }
+    .toast { position: fixed; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 44px)); padding: 13px 16px; border-radius: 13px; background: #101828; color: white; box-shadow: var(--shadow); opacity: 0; transform: translateY(12px); pointer-events: none; transition: .22s; z-index: 20; font-size: 13px; line-height: 1.55; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: #7a271a; }
+    .footer-note { margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    @media (max-width: 1040px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .main-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .shell { width: min(100% - 22px, 1400px); padding-top: 22px; } .topbar { flex-direction: column; } .top-actions { width: 100%; justify-content: stretch; } .top-actions .button { flex: 1; } .metric-grid { grid-template-columns: 1fr; } .panel { padding: 17px; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="topbar">
+      <div>
+        <div class="eyebrow">Balance Monitor</div>
+        <h1>DeepSeek 额度监控</h1>
+        <p class="subtitle">自动保存余额快照，按余额下降估算每日消耗。统计时区：{{ timezone_name }}</p>
+      </div>
+      <div class="top-actions">
+        <button class="button" id="refreshBtn">刷新数据</button>
+        <button class="button primary" id="checkBtn">立即查询余额</button>
+      </div>
+    </section>
+
+    <section class="grid metric-grid">
+      <article class="metric">
+        <div class="metric-label">当前余额</div>
+        <div class="metric-value" id="currentBalance">--</div>
+        <div class="metric-note" id="balanceBreakdown">尚无查询记录</div>
+      </article>
+      <article class="metric">
+        <div class="metric-label">今日预计消耗</div>
+        <div class="metric-value" id="todayUsage">--</div>
+        <div class="metric-note">按相邻余额快照下降值累计</div>
+      </article>
+      <article class="metric">
+        <div class="metric-label">最近 24 小时消耗</div>
+        <div class="metric-value" id="usage24h">--</div>
+        <div class="metric-note">不包含检测到的余额回升</div>
+      </article>
+      <article class="metric">
+        <div class="metric-label">监控状态</div>
+        <div class="status-row">
+          <span class="dot" id="statusDot"></span>
+          <div class="metric-value" style="font-size:25px" id="monitorStatus">未配置</div>
+        </div>
+        <div class="metric-note" id="nextRun">保存 Key 后开始监控</div>
+      </article>
+    </section>
+
+    <section class="grid main-grid">
+      <aside class="panel">
+        <h2 class="panel-title">监控配置</h2>
+        <p class="panel-desc">API Key 只提交到当前服务端，并使用本机生成的密钥加密保存；前端不会回显完整 Key。</p>
+
+        <form id="settingsForm">
+          <div class="form-group">
+            <label for="apiKey">DeepSeek API Key</label>
+            <input id="apiKey" type="password" autocomplete="off" placeholder="sk-...；留空表示不更换" />
+            <div class="metric-note" style="margin-top:7px" id="keyHint">尚未保存 Key</div>
+          </div>
+          <div class="form-group">
+            <label for="interval">查询间隔（分钟）</label>
+            <input id="interval" type="number" min="5" max="1440" step="1" value="60" />
+          </div>
+          <div class="switch-row">
+            <div>
+              <label style="margin:0">启用定时查询</label>
+              <div class="metric-note">最低每 5 分钟查询一次</div>
+            </div>
+            <label class="switch">
+              <input id="enabled" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button class="button primary" type="submit" style="width:100%;margin-top:8px">保存配置</button>
+        </form>
+
+        <div class="hint-box">
+          此页面统计的是账号总余额变化。DeepSeek 官方余额接口不会返回“每个 Key 的独立余额”；同一账号下多个 Key 查询到的是同一份余额。
+        </div>
+        <div class="config-state" id="configState">正在读取配置…</div>
+      </aside>
+
+      <div class="content-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">余额趋势</h2>
+              <p class="panel-desc" style="margin-bottom:0">显示最近 30 天的总余额快照。</p>
+            </div>
+            <select id="currencySelect" class="select" aria-label="选择币种"></select>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="balanceChart"></canvas>
+            <div class="chart-empty" id="chartEmpty">暂无数据，请先保存 Key 并执行一次查询</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">每日消耗估算</h2>
+              <p class="panel-desc" style="margin-bottom:0">余额下降记为消耗，余额上升单独记为充值/赠金变化。</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>币种</th>
+                  <th>期初余额</th>
+                  <th>期末余额</th>
+                  <th>预计消耗</th>
+                  <th>余额回升</th>
+                  <th>采样次数</th>
+                </tr>
+              </thead>
+              <tbody id="dailyBody"></tbody>
+            </table>
+            <div class="empty" id="dailyEmpty">暂无每日数据</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">最近查询记录</h2>
+              <p class="panel-desc" style="margin-bottom:0">保留最近 30 条余额快照。</p>
+            </div>
+            <button class="button danger" id="clearBtn">清空历史</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>查询时间</th>
+                  <th>币种</th>
+                  <th>总余额</th>
+                  <th>赠送余额</th>
+                  <th>充值余额</th>
+                  <th>可调用</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+            <div class="empty" id="historyEmpty">暂无查询记录</div>
+          </div>
+          <div class="footer-note">说明：赠金到期、人工调账等情况也可能造成余额下降，因此“消耗”是基于余额快照的估算值，不等同于官方账单明细。</div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const APP_TIMEZONE = {{ timezone_name|tojson }};
+    const state = { settings: null, dashboard: null, selectedCurrency: null };
+    const $ = (id) => document.getElementById(id);
+
+    function toast(message, error = false) {
+      const el = $('toast');
+      el.textContent = message;
+      el.className = `toast show${error ? ' error' : ''}`;
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.className = 'toast', 3200);
+    }
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      const data = await response.json().catch(() => ({ ok: false, error: `HTTP ${response.status}` }));
+      if (!response.ok || data.ok === false) throw new Error(data.error || `HTTP ${response.status}`);
+      return data;
+    }
+
+    function currencySymbol(currency) {
+      return currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : `${currency} `;
+    }
+
+    function money(value, currency, digits = 2) {
+      const num = Number(value || 0);
+      return `${currencySymbol(currency)}${num.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: 6 })}`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '--';
+      return new Intl.DateTimeFormat('zh-CN', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: APP_TIMEZONE
+      }).format(new Date(iso));
+    }
+
+    function primaryCurrency() {
+      const latest = state.dashboard?.latest || [];
+      return state.selectedCurrency || latest[0]?.currency || Object.keys(state.dashboard?.usage_today || {})[0] || 'CNY';
+    }
+
+    async function loadSettings() {
+      const data = await api('/api/settings');
+      state.settings = data.settings;
+      $('interval').value = data.settings.interval_minutes;
+      $('enabled').checked = data.settings.enabled;
+      $('keyHint').textContent = data.settings.has_api_key ? `已保存：${data.settings.key_hint}` : '尚未保存 Key';
+      const statusText = data.settings.last_status === 'error'
+        ? `最近查询失败：${data.settings.last_error || '未知错误'}`
+        : data.settings.last_checked_at
+          ? `最近查询：${formatTime(data.settings.last_checked_at)}`
+          : '还没有执行过余额查询';
+      $('configState').innerHTML = [
+        `接口：${escapeHtml(data.settings.base_url)}`,
+        `状态：${escapeHtml(statusText)}`,
+        `时区：${escapeHtml(data.settings.timezone)}`
+      ].join('<br>');
+      renderMonitorStatus();
+    }
+
+    async function loadDashboard() {
+      const data = await api('/api/dashboard?days=30');
+      state.dashboard = data.dashboard;
+      updateCurrencySelector();
+      renderMetrics();
+      renderDaily();
+      renderHistory();
+      drawChart();
+    }
+
+    function renderMonitorStatus() {
+      const s = state.settings;
+      if (!s) return;
+      const dot = $('statusDot');
+      dot.className = 'dot';
+      let text = '未配置';
+      let note = '保存 Key 后开始监控';
+      if (s.has_api_key && s.running) {
+        text = '运行中';
+        note = s.next_run_time ? `下次查询：${formatTime(s.next_run_time)}` : '定时任务已启用';
+        dot.classList.add(s.last_status === 'error' ? 'error' : 'ok');
+      } else if (s.has_api_key && !s.enabled) {
+        text = '已暂停';
+        note = '可随时手动查询余额';
+      } else if (s.has_api_key) {
+        text = '待启动';
+        note = '保存配置后启动';
+      }
+      $('monitorStatus').textContent = text;
+      $('nextRun').textContent = note;
+    }
+
+    function updateCurrencySelector() {
+      const currencies = [...new Set([
+        ...(state.dashboard?.latest || []).map(x => x.currency),
+        ...(state.dashboard?.chart || []).map(x => x.currency)
+      ])];
+      const select = $('currencySelect');
+      select.innerHTML = currencies.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (!currencies.length) {
+        select.innerHTML = '<option value="CNY">CNY</option>';
+        state.selectedCurrency = 'CNY';
+      } else if (!state.selectedCurrency || !currencies.includes(state.selectedCurrency)) {
+        state.selectedCurrency = currencies[0];
+      }
+      select.value = state.selectedCurrency;
+    }
+
+    function renderMetrics() {
+      const d = state.dashboard;
+      const currency = primaryCurrency();
+      const latest = (d?.latest || []).find(x => x.currency === currency);
+      if (latest) {
+        $('currentBalance').textContent = money(latest.total_balance, currency);
+        $('balanceBreakdown').textContent = `充值 ${money(latest.topped_up_balance, currency)} · 赠送 ${money(latest.granted_balance, currency)}`;
+      } else {
+        $('currentBalance').textContent = '--';
+        $('balanceBreakdown').textContent = '尚无查询记录';
+      }
+      $('todayUsage').textContent = money(d?.usage_today?.[currency] || 0, currency);
+      $('usage24h').textContent = money(d?.usage_24h?.[currency] || 0, currency);
+    }
+
+    function renderDaily() {
+      const rows = state.dashboard?.daily || [];
+      const body = $('dailyBody');
+      body.innerHTML = rows.map(row => `
+        <tr>
+          <td>${escapeHtml(row.date)}</td>
+          <td>${escapeHtml(row.currency)}</td>
+          <td>${money(row.opening_balance, row.currency)}</td>
+          <td>${money(row.closing_balance, row.currency)}</td>
+          <td class="positive">${money(row.estimated_usage, row.currency)}</td>
+          <td class="increase">${money(row.balance_increase, row.currency)}</td>
+          <td>${row.samples}</td>
+        </tr>
+      `).join('');
+      $('dailyEmpty').style.display = rows.length ? 'none' : 'block';
+    }
+
+    function renderHistory() {
+      const rows = state.dashboard?.history || [];
+      const body = $('historyBody');
+      body.innerHTML = rows.map(row => `
+        <tr>
+          <td>${formatTime(row.checked_at)}</td>
+          <td>${escapeHtml(row.currency)}</td>
+          <td>${money(row.total_balance, row.currency)}</td>
+          <td>${money(row.granted_balance, row.currency)}</td>
+          <td>${money(row.topped_up_balance, row.currency)}</td>
+          <td><span class="badge ${row.is_available ? 'ok' : 'error'}">${row.is_available ? '可用' : '不可用'}</span></td>
+        </tr>
+      `).join('');
+      $('historyEmpty').style.display = rows.length ? 'none' : 'block';
+    }
+
+    function drawChart() {
+      const canvas = $('balanceChart');
+      const wrap = canvas.parentElement;
+      const ratio = window.devicePixelRatio || 1;
+      const rect = wrap.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(ratio, ratio);
+      const width = rect.width;
+      const height = rect.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const currency = primaryCurrency();
+      const raw = (state.dashboard?.chart || []).filter(x => x.currency === currency);
+      const points = raw.length > 220 ? raw.filter((_, i) => i % Math.ceil(raw.length / 220) === 0 || i === raw.length - 1) : raw;
+      $('chartEmpty').style.display = points.length ? 'none' : 'grid';
+      if (!points.length) return;
+
+      const pad = { left: 64, right: 22, top: 24, bottom: 38 };
+      const values = points.map(p => Number(p.total_balance));
+      let min = Math.min(...values), max = Math.max(...values);
+      if (min === max) { min -= Math.max(1, Math.abs(min) * .02); max += Math.max(1, Math.abs(max) * .02); }
+      const range = max - min;
+      min -= range * .08; max += range * .08;
+
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.strokeStyle = '#e4e7ec';
+      ctx.fillStyle = '#667085';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + (height - pad.top - pad.bottom) * i / 4;
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
+        const value = max - (max - min) * i / 4;
+        ctx.fillText(`${currencySymbol(currency)}${value.toFixed(2)}`, 6, y + 4);
+      }
+
+      const xFor = i => pad.left + (width - pad.left - pad.right) * (points.length === 1 ? .5 : i / (points.length - 1));
+      const yFor = v => pad.top + (height - pad.top - pad.bottom) * (max - v) / (max - min);
+
+      const gradient = ctx.createLinearGradient(0, pad.top, 0, height - pad.bottom);
+      gradient.addColorStop(0, 'rgba(54, 92, 255, .24)');
+      gradient.addColorStop(1, 'rgba(54, 92, 255, 0)');
+      ctx.beginPath();
+      points.forEach((p, i) => { const x = xFor(i), y = yFor(Number(p.total_balance)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.lineTo(xFor(points.length - 1), height - pad.bottom);
+      ctx.lineTo(xFor(0), height - pad.bottom);
+      ctx.closePath(); ctx.fillStyle = gradient; ctx.fill();
+
+      ctx.beginPath();
+      points.forEach((p, i) => { const x = xFor(i), y = yFor(Number(p.total_balance)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.strokeStyle = '#365cff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+
+      const first = points[0], last = points[points.length - 1];
+      ctx.fillStyle = '#667085';
+      ctx.textAlign = 'left'; ctx.fillText(new Intl.DateTimeFormat('zh-CN', { timeZone: APP_TIMEZONE }).format(new Date(first.checked_at)), pad.left, height - 10);
+      ctx.textAlign = 'right'; ctx.fillText(new Intl.DateTimeFormat('zh-CN', { timeZone: APP_TIMEZONE }).format(new Date(last.checked_at)), width - pad.right, height - 10);
+      ctx.textAlign = 'left';
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+    }
+
+    async function refreshAll() {
+      try {
+        await Promise.all([loadSettings(), loadDashboard()]);
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    $('settingsForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+      button.disabled = true;
+      try {
+        await api('/api/settings', {
+          method: 'POST',
+          body: JSON.stringify({
+            api_key: $('apiKey').value.trim(),
+            interval_minutes: Number($('interval').value),
+            enabled: $('enabled').checked
+          })
+        });
+        $('apiKey').value = '';
+        toast('配置已保存');
+        await loadSettings();
+      } catch (error) { toast(error.message, true); }
+      finally { button.disabled = false; }
+    });
+
+    $('checkBtn').addEventListener('click', async () => {
+      const button = $('checkBtn');
+      button.disabled = true; button.textContent = '查询中…';
+      try {
+        await api('/api/check-now', { method: 'POST', body: '{}' });
+        toast('余额查询成功');
+        await refreshAll();
+      } catch (error) { toast(error.message, true); await loadSettings().catch(() => {}); }
+      finally { button.disabled = false; button.textContent = '立即查询余额'; }
+    });
+
+    $('refreshBtn').addEventListener('click', refreshAll);
+    $('currencySelect').addEventListener('change', (event) => {
+      state.selectedCurrency = event.target.value;
+      renderMetrics(); drawChart();
+    });
+    $('clearBtn').addEventListener('click', async () => {
+      if (!confirm('确定清空所有余额历史记录吗？配置和 API Key 不会被删除。')) return;
+      try {
+        await api('/api/history', { method: 'DELETE' });
+        toast('历史记录已清空');
+        await loadDashboard();
+      } catch (error) { toast(error.message, true); }
+    });
+    window.addEventListener('resize', () => { clearTimeout(window.chartResizeTimer); window.chartResizeTimer = setTimeout(drawChart, 120); });
+
+    refreshAll();
+    setInterval(() => loadDashboard().catch(() => {}), 60_000);
+  </script>
+</body>
+</html>

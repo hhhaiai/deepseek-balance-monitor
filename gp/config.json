@@ -1,0 +1,10 @@
+{
+  "listen": "0.0.0.0:8787",
+  "timezone": "Asia/Shanghai",
+  "deepseek_base_url": "https://api.deepseek.com",
+  "request_timeout_seconds": 20,
+  "default_interval_minutes": 60,
+  "history_retention_days": 400,
+  "app_username": "admin",
+  "app_password": "simitalk666"
+}
